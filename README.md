@@ -41,6 +41,18 @@ Only server code reads these secrets. Do not put them into Vite variables, front
 4. Deploy, check the Railway health status and sign in. Test with genuine sandbox credentials and Safaricom-supported sandbox numbers. Confirm receipt, callback, independent query, UI update and database persistence. Test cancellation/failure and retry behavior. Only then repeat with Safaricom-approved production credentials and transaction type.
 5. Set up managed database backups, service monitoring, log retention and alerting for pending transactions and retrying callback events. Restrict access to environment values, database, and logs. Use HTTPS end-to-end where supported. Health responses do not expose configuration.
 
+## Render deployment (testing only)
+
+The Breymar code is on the working branch `arena/d0e5d610-tiziangpt`. A Render service deploying `main` will instead run the older application until this work is merged. In your Render web service settings select the Breymar branch, then set:
+
+- **Build command:** `npm ci --include=dev && npm run build`
+- **Start command:** `npm run migrate && npm start`
+- **Health check path:** `/api/health`
+
+Create/connect a PostgreSQL database, and configure `DATABASE_URL`, `JWT_SECRET`, `CALLBACK_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `NODE_ENV=production`, the Daraja settings, and a public HTTPS `DARAJA_CALLBACK_URL` in the service's environment settings as described above. Enter secrets directly in Render, not in the repository or chat. The migration command is idempotent and must finish before the server starts. The full application (frontend, API and Socket.IO) is served by the Render web service itself; the existing Vercel deployment is a separate read-only preview.
+
+Use newly rotated Daraja secrets and sandbox credentials for initial testing. On Render's free tier, web services sleep when idle, and free Postgres databases expire after 30 days and have no backups. Render says not to use free instances for production. Cold starts and outages may delay or prevent callbacks; use an appropriately reliable paid service, backups, monitoring, callback verification and actual end-to-end testing before accepting live payments. See https://render.com/docs/free.
+
 ## Payment and callback behavior
 
 * The payment form does not ask for a reference. Daraja requires `AccountReference`, so the server sends the fixed value `BREYMAR` internally; existing transaction records are retained.

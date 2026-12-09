@@ -24,7 +24,7 @@ function auth(req,res,next) { try { req.admin = jwt.verify(req.cookies.session, 
 function asyncRoute(fn) { return (req,res,next) => Promise.resolve(fn(req,res,next)).catch(next); }
 const limiter = rateLimit({windowMs:15*60*1000, limit:10, standardHeaders:true, legacyHeaders:false, message:{error:'Too many attempts. Try again later.'}});
 app.get('/api/health', asyncRoute(async (_req,res) => { await query('SELECT 1'); res.json({status:'ok'}); }));
-app.post('/api/login', limiter, (req,res,next)=>req.get('X-Requested-With') === 'TizianPay' ? next() : res.status(403).json({error:'Invalid request.'}), asyncRoute(async (req,res) => {
+app.post('/api/login', limiter, (req,res,next)=>req.get('X-Requested-With') === 'Breymar' ? next() : res.status(403).json({error:'Invalid request.'}), asyncRoute(async (req,res) => {
  const email = String(req.body.email || '').trim().toLowerCase(); const password = String(req.body.password || '');
  const {rows} = await query('SELECT * FROM admins WHERE email=$1',[email]);
  const valid = rows[0] && await bcrypt.compare(password, rows[0].password_hash);
@@ -41,14 +41,14 @@ app.post('/api/callbacks/mpesa/:secret', rateLimit({windowMs:60000,limit:300,sta
  await saveCallback(req.body); res.json({ResultCode:0,ResultDesc:'Accepted'}); processCallbacks(io).catch(e=>console.error('Callback worker error:',e.message));
 }));
 // Browser requests use a custom header; cross-origin scripts cannot set it without an approved preflight.
-app.use('/api', auth, (req,res,next) => { if (!['GET','HEAD'].includes(req.method) && req.get('X-Requested-With') !== 'TizianPay') return res.status(403).json({error:'Invalid request.'}); next(); });
+app.use('/api', auth, (req,res,next) => { if (!['GET','HEAD'].includes(req.method) && req.get('X-Requested-With') !== 'Breymar') return res.status(403).json({error:'Invalid request.'}); next(); });
 app.get('/api/me',(req,res)=>res.json({email:req.admin.email}));
 app.post('/api/logout', asyncRoute(async(req,res)=>{ await query("INSERT INTO audit_logs(admin_id,action) VALUES($1,'logout')",[req.admin.id]); res.clearCookie('session',cookieOptions); res.json({ok:true}); }));
 app.post('/api/payments', rateLimit({windowMs:60000,limit:20}), asyncRoute(async(req,res)=>{
  let p; try { p=validatePayment(req.body); } catch(e) { return res.status(400).json({error:e.message}); }
  const id=randomUUID();
  const inserted=await query(`INSERT INTO transactions(id,idempotency_key,phone,amount,account_reference,description) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(idempotency_key) DO NOTHING RETURNING *`,[id,p.idempotencyKey,p.phone,p.amount,p.accountReference,p.description]);
- if (!inserted.rowCount) { const existing=await query('SELECT * FROM transactions WHERE idempotency_key=$1',[p.idempotencyKey]); const tx=existing.rows[0]; if (tx.phone!==p.phone || tx.amount!==p.amount || tx.account_reference!==p.accountReference || tx.description!==p.description) return res.status(409).json({error:'Idempotency key already used for a different payment.'}); return res.json({transaction:tx, message:'Existing request. No new prompt was sent.'}); }
+ if (!inserted.rowCount) { const existing=await query('SELECT * FROM transactions WHERE idempotency_key=$1',[p.idempotencyKey]); const tx=existing.rows[0]; if (tx.phone!==p.phone || tx.amount!==p.amount || tx.description!==p.description) return res.status(409).json({error:'Idempotency key already used for a different payment.'}); return res.json({transaction:tx, message:'Existing request. No new prompt was sent.'}); }
  await query("INSERT INTO audit_logs(admin_id,action,details) VALUES($1,'payment_initiated',$2)",[req.admin.id,{transactionId:id}]);
  try {
   const result=await initiate(p);
@@ -91,7 +91,7 @@ app.use((err,req,res,_next)=>{ console.error('Request error:',err.message); if(!
 io.use((socket,next)=>{try {const origin=socket.handshake.headers.origin; const host=socket.handshake.headers['x-forwarded-host'] || socket.handshake.headers.host; if(origin && new URL(origin).host !== host) throw new Error('Invalid origin'); const cookie=socket.handshake.headers.cookie || ''; const token=cookie.split(';').map(x=>x.trim()).find(x=>x.startsWith('session='))?.slice(8); socket.admin=jwt.verify(decodeURIComponent(token || ''),process.env.JWT_SECRET); const remaining=socket.admin.exp * 1000 - Date.now(); if(remaining <= 0) throw new Error('Expired'); const timer=setTimeout(()=>socket.disconnect(true),remaining); socket.on('disconnect',()=>clearTimeout(timer)); next();} catch {next(new Error('Unauthorized'));}});
 async function start(){
  if(process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) { if(process.env.ADMIN_PASSWORD.length<12) throw new Error('ADMIN_PASSWORD must be at least 12 characters'); const hash=await bcrypt.hash(process.env.ADMIN_PASSWORD,12); await query('INSERT INTO admins(email,password_hash) VALUES($1,$2) ON CONFLICT(email) DO NOTHING',[process.env.ADMIN_EMAIL.trim().toLowerCase(),hash]); }
- server.listen(process.env.PORT||3000,'0.0.0.0',()=>console.log('Tizian Pay listening'));
+ server.listen(process.env.PORT||3000,'0.0.0.0',()=>console.log('Breymar listening'));
  processCallbacks(io).catch(e=>console.error('Callback worker error:',e.message)); setInterval(()=>processCallbacks(io).catch(e=>console.error('Callback worker error:',e.message)),30000).unref();
 }
 start().catch(e=>{console.error('Startup failed:',e.message);process.exit(1)});

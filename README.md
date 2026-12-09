@@ -1,4 +1,4 @@
-# Tizian Pay
+# Breymar
 
 An admin-operated M-PESA STK Push dashboard. The customer only interacts with the M-PESA prompt on their own phone; the app never requests or stores a PIN. React, Tailwind, Recharts, Express, PostgreSQL, Socket.IO, and the official Safaricom Daraja API.
 
@@ -43,6 +43,7 @@ Only server code reads these secrets. Do not put them into Vite variables, front
 
 ## Payment and callback behavior
 
+* The payment form does not ask for a reference. Daraja requires `AccountReference`, so the server sends the fixed value `BREYMAR` internally; existing transaction records are retained.
 * The server validates phone numbers and integer KES amounts, stores a pending transaction, and uses an idempotency key to prevent accidental duplicate requests. A network timeout can occur **after** Safaricom has received the request. In that case the dashboard shows an unknown, pending outcome; check the Daraja portal before starting another payment. No automatic STK initiation retry is performed for ambiguous network errors.
 * Daraja OAuth tokens are cached until shortly before expiry; an explicit 401 invalidates the cache and retries authentication. STK passwords use the shortcode, passkey and current Nairobi timestamp.
 * Callbacks are durably saved before acknowledgment, deduplicated by payload hash, and retried in a background worker. A matching checkout and merchant ID, Daraja query result, and (for successful payments) receipt, amount, phone and date must agree before finalization. A conditional database update and unique receipt prevent reprocessing. If the query API is unavailable or mismatches the callback, the transaction remains pending and the event is retried every two minutes. Inspect `callback_events` and reconcile with Safaricom if an event remains pending; no receipt can be invented if a callback is lost.

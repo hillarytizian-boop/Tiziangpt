@@ -8,9 +8,9 @@ export function validatePayment(input) {
  const phone = normalizePhone(input.phone);
  const amount = Number(input.amount);
  if (!Number.isInteger(amount) || amount < 1 || amount > 150000) throw new Error('Amount must be a whole number between KES 1 and KES 150,000.');
- const accountReference = String(input.accountReference || '').trim();
+ // Daraja requires a reference, but it is not requested from the administrator.
+ const accountReference = 'BREYMAR';
  const description = String(input.description || '').trim();
- if (!/^[A-Za-z0-9 _.-]{1,12}$/.test(accountReference)) throw new Error('Account reference must be 1–12 letters, numbers, spaces or ._-');
  if (!/^[A-Za-z0-9 _.-]{1,13}$/.test(description)) throw new Error('Description must be 1–13 letters, numbers, spaces or ._-');
  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(input.idempotencyKey || ''))) throw new Error('A valid idempotency key is required.');
  return {phone, amount, accountReference, description, idempotencyKey: input.idempotencyKey};

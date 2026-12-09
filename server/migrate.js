@@ -13,10 +13,14 @@ try {
  let url;
  try { url = new URL(process.env.DATABASE_URL); } catch { throw new Error('DATABASE_URL_INVALID'); }
  if (!['postgres:', 'postgresql:'].includes(url.protocol) || !url.hostname) throw new Error('DATABASE_URL_INVALID');
- await pool.query(await readFile(new URL('../migrations/001_initial.sql', import.meta.url), 'utf8'));
+ const schema = process.env.DB_SCHEMA;
+ if (schema && schema !== 'breymar') throw new Error('DB_SCHEMA_INVALID');
+ const sql = await readFile(new URL('../migrations/001_initial.sql', import.meta.url), 'utf8');
+ await pool.query(schema === 'breymar' ? `BEGIN; CREATE SCHEMA IF NOT EXISTS breymar; REVOKE ALL ON SCHEMA breymar FROM PUBLIC; SET LOCAL search_path TO breymar, pg_catalog; ${sql} COMMIT;` : sql);
  console.log('Database schema is up to date.');
 } catch (error) {
- if (error.message === 'DATABASE_URL_MISSING') console.error('Migration failed: DATABASE_URL is not set. Add the PostgreSQL connection URL to the web service environment.');
+ if (error.message === 'DB_SCHEMA_INVALID') console.error('Migration failed: unsupported DB_SCHEMA.');
+ else if (error.message === 'DATABASE_URL_MISSING') console.error('Migration failed: DATABASE_URL is not set. Add the PostgreSQL connection URL to the web service environment.');
  else if (error.message === 'DATABASE_URL_INVALID') console.error('Migration failed: DATABASE_URL is not a valid PostgreSQL connection URL.');
  else {
   const code = diagnosticCode(error);

@@ -10,3 +10,9 @@ CREATE INDEX IF NOT EXISTS transactions_phone_idx ON transactions(phone);
 CREATE TABLE IF NOT EXISTS callback_events (id BIGSERIAL PRIMARY KEY, checkout_request_id TEXT NOT NULL, payload JSONB NOT NULL, payload_hash TEXT NOT NULL UNIQUE, processed_at TIMESTAMPTZ, attempts INTEGER NOT NULL DEFAULT 0, next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now(), created_at TIMESTAMPTZ NOT NULL DEFAULT now());
 CREATE INDEX IF NOT EXISTS callback_pending_idx ON callback_events(next_attempt_at) WHERE processed_at IS NULL;
 CREATE TABLE IF NOT EXISTS audit_logs (id BIGSERIAL PRIMARY KEY, admin_id INTEGER REFERENCES admins(id), action TEXT NOT NULL, details JSONB NOT NULL DEFAULT '{}', created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+-- Keep payment records inaccessible to generic public database roles (including Supabase's API roles).
+ALTER TABLE admins ENABLE ROW LEVEL SECURITY;
+ALTER TABLE transactions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE callback_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE audit_logs ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON admins, transactions, callback_events, audit_logs FROM PUBLIC;
